@@ -183,13 +183,6 @@ Running cells, scoring, and drawing figures work on any catalog in that format.
 `build_experiment.py` and the lookalike groups are specific to this one, so you'd
 replace them with your own core tools and catalog sizes.
 
-## Before committing new results
-
-```bash
-cp scripts/hooks/pre-commit .git/hooks/pre-commit   # once per clone
-bash scripts/scrub_paths.sh                          # replace home-folder paths with ~
-```
-
 ## License and credits
 
 Code in this repo is under the Apache License 2.0 (see `LICENSE`). Third-party
