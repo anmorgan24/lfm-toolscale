@@ -5,8 +5,9 @@ for that catalog's prompt, records resident memory (RSS) after loading, sends on
 request while sampling RSS every 50 ms, and records the peak. This follows the
 memory axis in Liquid's LFM2 technical report (peak RSS at batch size 1).
 
-Run on the laptop with nothing else running (about 15 minutes):
+Run on a quiet machine, with nothing else using the CPU (about 15 minutes):
   python scripts/measure_memory.py
+Set LLAMA and MODELS if llama-server or the GGUF files aren't in the default places.
 """
 import csv
 import json
@@ -28,8 +29,8 @@ from toolscale.data import load_catalog  # noqa: E402
 from toolscale.evalset import sample_ids  # noqa: E402
 from toolscale.prompt import build_messages, select_tools  # noqa: E402
 
-LLAMA = os.environ.get("LLAMA", str(Path.home() / "Comet/llama.cpp/build/bin/llama-server"))
-MODELS_DIR = Path(os.environ.get("MODELS", str(Path.home() / "Comet/models")))
+LLAMA = os.environ.get("LLAMA", str(Path.home() / "llama.cpp/build/bin/llama-server"))
+MODELS_DIR = Path(os.environ.get("MODELS", str(Path.home() / "models")))
 THREADS = os.environ.get("THREADS", "4")
 MACHINE = os.environ.get("MACHINE", "laptop")
 FILES = {"lfm3": "LFM3-1.7B-Q4_K_M.gguf", "minicpm5": "MiniCPM5-2B-Q4_K_M.gguf"}

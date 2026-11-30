@@ -8,8 +8,6 @@ about 2.5 billion parameters. The experiment measures accuracy, the kinds of mis
 each model makes, speed and memory on a laptop CPU, and whether retrieving tools
 through a search step helps.
 
-Article: *link to come*.
-
 This is one controlled measurement of one catalog, not a general benchmark: 18 core
 tools from a phone-assistant dataset, two models at 4-bit quantization, and
 single-turn requests. The cost results depend mostly on architecture and should carry
@@ -19,8 +17,8 @@ can be rerun on other catalogs (see [Using your own tools](#using-your-own-tools
 ## Findings
 
 **LFM3's design keeps long tool lists cheap.** From 18 to 108 tools, LFM3 keeps 86% of
-its prompt processing speed and 55% of its generation speed on a laptop CPU; MiniCPM5
-keeps 64% and 37%. Measured KV cache growth (12.4 and 41.9 KB per prompt token)
+its prompt processing speed and 54% of its generation speed on a laptop CPU; MiniCPM5
+keeps 64% and 36%. Measured KV cache growth (12.4 and 41.9 KB per prompt token)
 matches what the layer layouts predict (12 and 42 KB).
 
 ![LFM3 layer layout](figures/fig1_lfm3_layer_layout.svg)
@@ -30,8 +28,8 @@ matches what the layer layouts predict (12 and 42 KB).
 **Both models lose accuracy, but rarely to lookalike tools.** Accuracy falls from
 87.2% to 74.1% for LFM3 and from 88.0% to 67.9% for MiniCPM5. When a model picks the
 wrong tool, it is usually a related read-only lookup rather than a similar-looking
-tool: asked to delete an alarm at 108 tools, both models call `list_alarms` on 12 of
-13 requests. At a fixed catalog size, accuracy varies by up to 8 points depending on
+tool: asked to delete an alarm at 108 tools, both models call `list_alarms` on all 12
+requests, and LFM3 does so in every catalog that includes it. At a fixed catalog size, accuracy varies by up to 8 points depending on
 which tools are present. Given the lookup's result and one more turn, LFM3 completes
 the action on 15 of 18 requests and MiniCPM5 on 19 of 34. Removing each request's
 labeled lookalike trap had no measurable effect.
@@ -82,9 +80,6 @@ Intervals, paired comparisons, and limitations are in the article and in
   metrics, which makes it easy to compare conditions side by side and open individual
   requests.
 
-A first deferred-tools run used a harness whose instructions conflicted with Liquid's
-system prompt. It's kept in `results/archive/deferred_v1` for reference.
-
 ## Repo layout
 
 ```
@@ -92,7 +87,8 @@ data/       evaluation set, catalogs, lookalike groups, trap labels
 src/        prompt building, llama-server client, deferred tools, scoring
 scripts/    build the experiment, run cells, score, measure memory, draw figures
 results/    raw outputs as <machine>/<model>/<cell>_<sample>_greedy.jsonl, plus
-            summary.csv per machine and server logs
+            summary.csv per machine and server logs; archive/ holds a first
+            deferred-tools run whose instructions conflicted with the system prompt
 figures/    figures for the article
 ```
 
@@ -119,10 +115,11 @@ Models run with [llama.cpp](https://github.com/ggml-org/llama.cpp). The results 
 produced with commit `c406f4367` (build 12555); older builds may not support LFM3.
 
 ```bash
-git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp && git checkout c406f4367
-# Laptop (CPU only): Metal off so all runs use the CPU, OpenMP off (mismatched on the test machine)
+cd ~ && git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp && git checkout c406f4367
+# CPU (latency and memory runs). Metal is off so a Mac uses its CPU like any laptop;
+# OpenMP was off on the test machine because of a library mismatch, and is optional.
 cmake -B build -DGGML_METAL=OFF -DGGML_OPENMP=OFF
-# GPU (accuracy runs): CUDA on, flash-attention kernels off to shorten the build
+# GPU (accuracy runs), as built for the results: CUDA on, flash attention off.
 # cmake -B build -DGGML_CUDA=ON -DGGML_CUDA_FA=OFF
 cmake --build build --config Release -j --target llama-server
 ```
@@ -131,6 +128,9 @@ cmake --build build --config Release -j --target llama-server
 
 `scripts/run_all.sh` starts a server for each model, runs a list of cells, and stops
 it. Outputs are saved per request, and an interrupted run resumes where it stopped.
+It looks for `llama-server` in `~/llama.cpp/build/bin/` and the models in `~/models`;
+set `LLAMA` and `MODELS` to use other locations. On macOS, `caffeinate -i` keeps the
+machine awake during long runs.
 
 ```bash
 # Laptop: latency samples, 30 requests per cell (18, 36, 72, and 108 tools by default)
@@ -148,7 +148,8 @@ to its tool list instead, which is the format MiniCPM5 always gets, start an LFM
 server and run the cell directly:
 
 ```bash
-llama.cpp/build/bin/llama-server -m ~/models/LFM3-1.7B-Q4_K_M.gguf --port 8080 -c 32768 --parallel 1 -ngl 99 &
+~/llama.cpp/build/bin/llama-server -m ~/models/LFM3-1.7B-Q4_K_M.gguf --port 8080 -c 32768 --parallel 1 -ngl 99 &
+until curl -sf localhost:8080/health > /dev/null; do sleep 2; done   # wait for it to load
 python scripts/run_cell.py --model lfm3 --cell deferred_forced_plain --sample all --machine gpu
 ```
 
@@ -179,9 +180,9 @@ The catalog and argument rules come from the Liquid dataset, loaded in
 `src/toolscale/data.py`. To test a different set of tools, you need tool definitions
 in the same JSON schema format, a comparison kind for each argument (see the dataset's
 `scoring.json` for the kinds and how each is matched), and requests with gold calls.
-Running cells, scoring, and drawing figures work on any catalog in that format.
-`build_experiment.py` and the lookalike groups are specific to this one, so you'd
-replace them with your own core tools and catalog sizes.
+Running cells and scoring work on any catalog in that format. `build_experiment.py`,
+the lookalike groups, and the figures are specific to this one, so you'd replace them
+with your own core tools, catalog sizes, and plots.
 
 ## License and credits
 

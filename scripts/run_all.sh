@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
 # Run a set of cells for both models, starting and stopping llama-server for each.
 #
-# Laptop, overnight latency samples:
-#   caffeinate -i ./scripts/run_all.sh latency
-# GPU, pilot accuracy:
-#   MACHINE=gpu EXTRA="-ngl 99" CELLS="18 108" ./scripts/run_all.sh pilot
-# GPU, deferred tools and the follow-up turn on the 108-tool cell:
-#   MACHINE=gpu EXTRA="-ngl 99" PORT=8091 CELLS="deferred" FOLLOWUP=108 ./scripts/run_all.sh all
+# Laptop latency samples (on macOS, prefix with `caffeinate -i` to keep it awake):
+#   ./scripts/run_all.sh latency
 # GPU, full accuracy (three arrival orders for 36 and 72):
 #   MACHINE=gpu EXTRA="-ngl 99" CELLS="18 36 72 108 36s1 72s1 36s2 72s2 trap_removed" ./scripts/run_all.sh all
+# GPU, deferred tools, harness search, and the follow-up turn on the 108-tool cell:
+#   MACHINE=gpu EXTRA="-ngl 99" CELLS="deferred deferred_forced" FOLLOWUP=108 ./scripts/run_all.sh all
+#
+# Settings (environment variables): LLAMA (path to llama-server), MODELS (folder with
+# the GGUF files), THREADS, PORT, MACHINE, CELLS, EXTRA, FOLLOWUP.
 set -euo pipefail
 
 SAMPLE=${1:-latency}
 MACHINE=${MACHINE:-laptop}
 CELLS=${CELLS:-"18 36 72 108"}
-LLAMA=${LLAMA:-$HOME/Comet/llama.cpp/build/bin/llama-server}
-MODELS=${MODELS:-$HOME/Comet/models}
+LLAMA=${LLAMA:-$HOME/llama.cpp/build/bin/llama-server}
+MODELS=${MODELS:-$HOME/models}
 THREADS=${THREADS:-4}
 EXTRA=${EXTRA:-}        # "-ngl 99" on a GPU, to put every layer on it
 PORT=${PORT:-8080}
