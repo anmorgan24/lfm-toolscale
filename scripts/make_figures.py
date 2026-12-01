@@ -64,34 +64,142 @@ def save(fig, name):
 
 
 def figure1():
-    """LFM3-1.7B's 24 layers by type, read from the GGUF metadata
-    (lfm3.attention.head_count_kv and lfm3.attention.sliding_window_pattern)."""
-    def kind(i):
-        return "global" if i % 4 == 2 else ("swa" if i % 4 == 0 and i > 0 else "conv")
-    styles = {"conv": dict(facecolor="white", edgecolor="#8c959f", linewidth=1.2),
-              "swa": dict(facecolor="#d9cdf2", edgecolor="#9b84d6", linewidth=1.2),
-              "global": dict(facecolor="#b9a3e3", edgecolor="#5b3fa8", linewidth=2)}
-    fig, ax = plt.subplots(figsize=(8.5, 3.3))
-    for i in range(24):
-        ax.add_patch(matplotlib.patches.FancyBboxPatch(
-            (i * 1.12, 0), 0.95, 1.4, boxstyle="round,pad=0,rounding_size=0.12", **styles[kind(i)]))
-    ax.text(0, -0.35, "layer 0", color=QUIET, fontsize=9.5, va="top")
-    ax.text(23 * 1.12 + 0.95, -0.35, "layer 23", color=QUIET, fontsize=9.5, va="top", ha="right")
-    legend = [("conv", "Gated short convolution (13 layers): mixes each token with the 6 before it"),
-              ("swa", "Sliding-window attention (5 layers): sees the most recent 256 tokens"),
-              ("global", "Global attention (6 layers): sees the whole prompt and keeps a full KV cache")]
-    for j, (k, text) in enumerate(legend):
-        y = -1.9 - j * 0.78
-        ax.add_patch(matplotlib.patches.FancyBboxPatch(
-            (0, y), 0.55, 0.5, boxstyle="round,pad=0,rounding_size=0.08", **styles[k]))
-        ax.text(0.85, y + 0.25, text, va="center", color=INK, fontsize=10)
-    ax.set_xlim(-0.2, 24 * 1.12)
-    ax.set_ylim(-3.9, 2.0)
-    ax.set_aspect("equal")
+    """How far back each of LFM3-1.7B's 24 layers can see over a 108-tool prompt, to scale.
+    Layer types from the GGUF metadata: global attention at layers 2, 6, ..., 22, sliding-window
+    attention (256 tokens) at 4, 8, ..., 20, and gated short convolutions elsewhere."""
+    prompt_tokens = 8400
+    kinds = ["global" if i % 4 == 2 else ("swa" if i % 4 == 0 and i > 0 else "conv") for i in range(24)]
+    reach = {"global": prompt_tokens, "swa": 256, "conv": 7}
+    color = {"global": "#5b3fa8", "swa": "#a990dd", "conv": "#9aa5b1"}
+    fig, ax = plt.subplots(figsize=(9, 4.4))
+    for i, k in enumerate(kinds):
+        h = max(reach[k] / prompt_tokens, 0.012)
+        ax.add_patch(matplotlib.patches.FancyBboxPatch((i * 1.0, 0), 0.62, h, boxstyle="round,pad=0,rounding_size=0.08",
+                                                       mutation_aspect=0.04, facecolor=color[k], edgecolor="none"))
+    # The prompt, drawn as lines of tool definitions; oldest tokens at the top
+    px = 25.6
+    ax.plot([px - 0.5, px - 0.5], [0, 1], color=GRID, linewidth=1.5)
+    rng = __import__("random").Random(4)
+    y = 0.985
+    while y > 0.02:
+        ax.plot([px, px + rng.choice((2.2, 2.6, 3.0, 3.4))], [y, y], color="#c3cad1", linewidth=3, solid_capstyle="round")
+        ax.plot([px + 0.4, px + 0.4 + rng.choice((1.2, 1.6, 2.0))], [y - 0.025, y - 0.025], color="#e1e5e9",
+                linewidth=3, solid_capstyle="round")
+        y -= 0.062
+    ax.text(px - 0.5, 1.035, "the prompt: about 8,400 tokens at 108 tools", color=QUIET, fontsize=9.5)
+    ax.text(px + 4.3, 0.985, "oldest", color=QUIET, fontsize=9, va="center")
+    ax.text(px + 4.3, 0.02, "newest", color=QUIET, fontsize=9, va="center")
+    ax.text(0, -0.07, "layer 0", color=QUIET, fontsize=9.5)
+    ax.text(23.62, -0.07, "layer 23", color=QUIET, fontsize=9.5, ha="right")
+    handles = [matplotlib.patches.Patch(color=color["global"], label="global attention (6 layers): the whole prompt"),
+               matplotlib.patches.Patch(color=color["swa"], label="sliding-window attention (5): the last 256 tokens"),
+               matplotlib.patches.Patch(color=color["conv"], label="gated short convolution (13): the last few tokens")]
+    ax.legend(handles=handles, frameon=False, fontsize=9.5, loc="upper left", bbox_to_anchor=(0, -0.1), ncol=1)
+    ax.set_xlim(-0.6, 31)
+    ax.set_ylim(0, 1.07)
     ax.axis("off")
-    titles(ax, "Only 6 of the 24 layers in LFM3-1.7B see the whole prompt",
-           "Layer types read from the model's GGUF metadata, layer 0 at the left")
+    titles(ax, "How far back each of LFM3's 24 layers can see", "Bar height is each layer's reach over the prompt, to scale")
     save(fig, "fig1_lfm3_layer_layout")
+
+
+def figure_catalogs():
+    """Which of the 108 tools are in each catalog, with the core first. Read from data/catalogs.json."""
+    cats = json.loads((ROOT / "data" / "catalogs.json").read_text())
+    core = list(cats["18"])
+    order = core + [t for t in cats["36"] if t not in core] + [t for t in cats["72"] if t not in cats["36"]] \
+        + [t for t in cats["108"] if t not in cats["72"]]
+    rows = [("18 tools (the core)", "18"), ("36 tools, order 0", "36"), ("36 tools, order 1", "36s1"),
+            ("36 tools, order 2", "36s2"), ("72 tools, order 0", "72"), ("72 tools, order 1", "72s1"),
+            ("72 tools, order 2", "72s2"), ("108 tools (all)", "108")]
+    lookups = {"list_alarms": "#c0392b", "search_contacts": "#c0392b"}
+    fig, ax = plt.subplots(figsize=(11, 3.9))
+    for r, (label, key) in enumerate(rows):
+        y = len(rows) - 1 - r
+        present = set(cats[key])
+        for i, t in enumerate(order):
+            if t not in present:
+                fc, ec = "white", "#dde3e9"
+            elif t in lookups:
+                fc, ec = lookups[t], lookups[t]
+            elif t in core:
+                fc, ec = "#4b5563", "#4b5563"
+            else:
+                fc, ec = "#b8c0c9", "#b8c0c9"
+            ax.add_patch(matplotlib.patches.Rectangle((i, y + 0.12), 0.78, 0.76, facecolor=fc, edgecolor=ec, linewidth=0.6))
+        ax.text(-1.2, y + 0.5, label, ha="right", va="center", color=INK, fontsize=9.5)
+    for name in lookups:
+        i = order.index(name)
+        ax.annotate(name, xy=(i + 0.39, len(rows) + 0.05), xytext=(i + 0.39, len(rows) + 0.75), ha="center",
+                    fontsize=9, color=lookups[name], arrowprops=dict(arrowstyle="-", color=lookups[name], lw=0.8))
+    handles = [matplotlib.patches.Patch(color="#4b5563", label="core tool, in every catalog"),
+               matplotlib.patches.Patch(color="#b8c0c9", label="added tool"),
+               matplotlib.patches.Patch(facecolor="white", edgecolor="#c9d1d9", label="not in this catalog"),
+               matplotlib.patches.Patch(color="#c0392b", label="the two lookup tools discussed in the text")]
+    ax.legend(handles=handles, frameon=False, fontsize=9, ncol=4, loc="upper left", bbox_to_anchor=(-0.02, -0.02))
+    ax.set_xlim(-0.5, len(order) + 0.5)
+    ax.set_ylim(-0.2, len(rows) + 1.2)
+    ax.axis("off")
+    titles(ax, "How the catalogs were built",
+           "Each row is one catalog, each square one of the 108 tools, sorted by the order they join in order 0. Orders 1 and 2 add tools at random.")
+    save(fig, "fig_catalogs")
+
+
+def figure_tool_delivery():
+    """The four ways the experiment gives a model its tools, as a schematic."""
+    ink, light, accent, hidden = "#4b5563", "#b8c0c9", "#5b3fa8", "#e6e9ed"
+    cols = [("All 108 tools in context", "full"), ("Model decides whether\nto search", "model"),
+            ("Harness searches,\nLFM3's own format", "native"), ("Harness searches,\nfound tools in the tool list", "plain")]
+    fig, ax = plt.subplots(figsize=(12.5, 5.2))
+    W, gap = 6.6, 0.8
+    for c, (title, kind) in enumerate(cols):
+        x0 = c * (W + gap)
+        ax.text(x0, 10.35, title, fontsize=11, fontweight="bold", color=INK, va="top")
+        # Tool list box
+        ax.add_patch(matplotlib.patches.FancyBboxPatch((x0, 5.2), W, 3.7, boxstyle="round,pad=0,rounding_size=0.25",
+                                                       facecolor="#f6f8fa", edgecolor="#d0d7de"))
+        ax.text(x0 + 0.3, 8.55, "TOOL LIST THE MODEL SEES", fontsize=8, color=QUIET)
+        cells = []
+        if kind == "full":
+            cells = [("tool", ink)] * 18 + [("tool", light)] * 90
+        else:
+            cells = [("tool", ink)] * 6 + [("search", "search")]
+            if kind == "plain":
+                cells += [("found", accent)] * 5
+            if kind == "native":
+                cells += [("deferred", hidden)] * 101
+        per_row, size = 18, 0.3
+        for i, (what, fc) in enumerate(cells):
+            cx, cy = x0 + 0.3 + (i % per_row) * 0.32, 8.0 - (i // per_row) * 0.42
+            if fc == "search":
+                ax.add_patch(matplotlib.patches.Rectangle((cx, cy), size, size, facecolor="white", edgecolor=accent, linewidth=1.6))
+            else:
+                ax.add_patch(matplotlib.patches.Rectangle((cx, cy), size, size, facecolor=fc, edgecolor="none"))
+        notes = {"full": "every definition, on every request",
+                 "model": "the 6 tools the prompt names, plus\nsearch_tools; found tools arrive as\nin the next two columns",
+                 "native": "6 tools and search_tools; the other\n101 are passed but hidden (deferred)",
+                 "plain": "6 tools and search_tools, plus\nthe 5 tools the search found"}
+        ax.text(x0 + 0.3, 5.45, notes[kind], fontsize=8.5, color=QUIET, va="bottom")
+        # Conversation box
+        ax.add_patch(matplotlib.patches.FancyBboxPatch((x0, 0.3), W, 4.4, boxstyle="round,pad=0,rounding_size=0.25",
+                                                       facecolor="white", edgecolor="#d0d7de"))
+        ax.text(x0 + 0.3, 4.35, "CONVERSATION", fontsize=8, color=QUIET)
+        lines = [("user", "Delete my 4:20 alarm", ink)]
+        if kind == "model":
+            lines += [("model", "search_tools(...), maybe", accent), ("result", "5 found tools", accent)]
+        elif kind in ("native", "plain"):
+            lines += [("harness", "search_tools(request)", accent),
+                      ("result", "5 tool definitions" if kind == "native" else "5 found tools", accent)]
+        lines += [("model", "the tool call", ink)]
+        for j, (who, text, colr) in enumerate(lines):
+            y = 3.55 - j * 0.85
+            ax.text(x0 + 0.3, y, who, fontsize=8.5, color=QUIET, va="center")
+            ax.text(x0 + 1.9, y, text, fontsize=9.5, color=colr, va="center",
+                    fontweight="bold" if who == "result" else "normal")
+    ax.set_xlim(-0.2, 4 * W + 3 * gap + 0.2)
+    ax.set_ylim(0, 10.6)
+    ax.axis("off")
+    fig.text(0.125, 0.95, "Four ways to give the model its tools", fontsize=12, fontweight="bold", color=INK)
+    save(fig, "fig_tool_delivery")
 
 
 def laptop_speeds(model, size):
@@ -255,6 +363,8 @@ def figure5(rows):
 
 if __name__ == "__main__":
     figure1()
+    figure_catalogs()
+    figure_tool_delivery()
     figure2()
     rows = gpu_rows()
     figure3(rows)
