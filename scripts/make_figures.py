@@ -126,7 +126,7 @@ def figure_catalogs():
             else:
                 fc, ec = "#b8c0c9", "#b8c0c9"
             ax.add_patch(matplotlib.patches.Rectangle((i, y + 0.12), 0.78, 0.76, facecolor=fc, edgecolor=ec, linewidth=0.6))
-        ax.text(-1.2, y + 0.5, label, ha="right", va="center", color=INK, fontsize=9.5)
+        ax.text(-0.8, y + 0.5, label, ha="right", va="center", color=INK, fontsize=9.5)
     for name in lookups:
         i = order.index(name)
         ax.annotate(name, xy=(i + 0.39, len(rows) + 0.05), xytext=(i + 0.39, len(rows) + 0.75), ha="center",
@@ -135,71 +135,15 @@ def figure_catalogs():
                matplotlib.patches.Patch(color="#b8c0c9", label="added tool"),
                matplotlib.patches.Patch(facecolor="white", edgecolor="#c9d1d9", label="not in this catalog"),
                matplotlib.patches.Patch(color="#c0392b", label="the two lookup tools discussed in the text")]
-    ax.legend(handles=handles, frameon=False, fontsize=9, ncol=4, loc="upper left", bbox_to_anchor=(-0.02, -0.02))
-    ax.set_xlim(-0.5, len(order) + 0.5)
+    ax.legend(handles=handles, frameon=False, fontsize=9, ncol=4, loc="upper left", bbox_to_anchor=(0.1, -0.02))
+    ax.set_xlim(-14, len(order) + 0.5)
     ax.set_ylim(-0.2, len(rows) + 1.2)
     ax.axis("off")
-    titles(ax, "How the catalogs were built",
-           "Each row is one catalog, each square one of the 108 tools, sorted by the order they join in order 0. Orders 1 and 2 add tools at random.")
+    ax.text(-14, len(rows) + 3.0, "How the catalogs were built", fontsize=12, fontweight="bold", color=INK)
+    ax.text(-14, len(rows) + 1.75,
+            "Each row is one catalog and each square one of the 108 tools, sorted by when they join in order 0.\n"
+            "Orders 1 and 2 add the same number of tools, chosen at random.", fontsize=9.5, color=QUIET, linespacing=1.4)
     save(fig, "fig_catalogs")
-
-
-def figure_tool_delivery():
-    """The four ways the experiment gives a model its tools, as a schematic."""
-    ink, light, accent, hidden = "#4b5563", "#b8c0c9", "#5b3fa8", "#e6e9ed"
-    cols = [("All 108 tools in context", "full"), ("Model decides whether\nto search", "model"),
-            ("Harness searches,\nLFM3's own format", "native"), ("Harness searches,\nfound tools in the tool list", "plain")]
-    fig, ax = plt.subplots(figsize=(12.5, 5.2))
-    W, gap = 6.6, 0.8
-    for c, (title, kind) in enumerate(cols):
-        x0 = c * (W + gap)
-        ax.text(x0, 10.35, title, fontsize=11, fontweight="bold", color=INK, va="top")
-        # Tool list box
-        ax.add_patch(matplotlib.patches.FancyBboxPatch((x0, 5.2), W, 3.7, boxstyle="round,pad=0,rounding_size=0.25",
-                                                       facecolor="#f6f8fa", edgecolor="#d0d7de"))
-        ax.text(x0 + 0.3, 8.55, "TOOL LIST THE MODEL SEES", fontsize=8, color=QUIET)
-        cells = []
-        if kind == "full":
-            cells = [("tool", ink)] * 18 + [("tool", light)] * 90
-        else:
-            cells = [("tool", ink)] * 6 + [("search", "search")]
-            if kind == "plain":
-                cells += [("found", accent)] * 5
-            if kind == "native":
-                cells += [("deferred", hidden)] * 101
-        per_row, size = 18, 0.3
-        for i, (what, fc) in enumerate(cells):
-            cx, cy = x0 + 0.3 + (i % per_row) * 0.32, 8.0 - (i // per_row) * 0.42
-            if fc == "search":
-                ax.add_patch(matplotlib.patches.Rectangle((cx, cy), size, size, facecolor="white", edgecolor=accent, linewidth=1.6))
-            else:
-                ax.add_patch(matplotlib.patches.Rectangle((cx, cy), size, size, facecolor=fc, edgecolor="none"))
-        notes = {"full": "every definition, on every request",
-                 "model": "the 6 tools the prompt names, plus\nsearch_tools; found tools arrive as\nin the next two columns",
-                 "native": "6 tools and search_tools; the other\n101 are passed but hidden (deferred)",
-                 "plain": "6 tools and search_tools, plus\nthe 5 tools the search found"}
-        ax.text(x0 + 0.3, 5.45, notes[kind], fontsize=8.5, color=QUIET, va="bottom")
-        # Conversation box
-        ax.add_patch(matplotlib.patches.FancyBboxPatch((x0, 0.3), W, 4.4, boxstyle="round,pad=0,rounding_size=0.25",
-                                                       facecolor="white", edgecolor="#d0d7de"))
-        ax.text(x0 + 0.3, 4.35, "CONVERSATION", fontsize=8, color=QUIET)
-        lines = [("user", "Delete my 4:20 alarm", ink)]
-        if kind == "model":
-            lines += [("model", "search_tools(...), maybe", accent), ("result", "5 found tools", accent)]
-        elif kind in ("native", "plain"):
-            lines += [("harness", "search_tools(request)", accent),
-                      ("result", "5 tool definitions" if kind == "native" else "5 found tools", accent)]
-        lines += [("model", "the tool call", ink)]
-        for j, (who, text, colr) in enumerate(lines):
-            y = 3.55 - j * 0.85
-            ax.text(x0 + 0.3, y, who, fontsize=8.5, color=QUIET, va="center")
-            ax.text(x0 + 1.9, y, text, fontsize=9.5, color=colr, va="center",
-                    fontweight="bold" if who == "result" else "normal")
-    ax.set_xlim(-0.2, 4 * W + 3 * gap + 0.2)
-    ax.set_ylim(0, 10.6)
-    ax.axis("off")
-    fig.text(0.125, 0.95, "Four ways to give the model its tools", fontsize=12, fontweight="bold", color=INK)
-    save(fig, "fig_tool_delivery")
 
 
 def laptop_speeds(model, size):
@@ -364,7 +308,6 @@ def figure5(rows):
 if __name__ == "__main__":
     figure1()
     figure_catalogs()
-    figure_tool_delivery()
     figure2()
     rows = gpu_rows()
     figure3(rows)
