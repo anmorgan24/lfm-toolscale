@@ -24,5 +24,5 @@ results/gpu/minicpm5/72s1_all_greedy.jsonl,minicpm5,72,1,274,0.777,0.684,0.866,0
 results/gpu/minicpm5/72s2_all_greedy.jsonl,minicpm5,72,2,274,0.737,0.63,0.835,0.701,6502,4.78,44.0,202,0,8,7,0,41,1,0,0,15,32,2,6,1,2,0,,,
 results/gpu/minicpm5/deferred_all_greedy.jsonl,minicpm5,108,,274,0.328,0.22,0.47,0.092,1447,0.62,74.7,90,0,141,10,2,23,0,2,0,6,2,0,9,12,4,0,32,0.947,0.322
 results/gpu/minicpm5/deferred_forced_all_greedy.jsonl,minicpm5,108,,274,0.737,0.639,0.82,0.724,2074,0.98,68.4,202,0,30,12,1,21,0,2,0,6,17,0,3,1,4,0,274,0.865,0.858
-results/gpu/minicpm5/followup_108_greedy.jsonl,minicpm5,108,,34,0.559,0.19,0.975,0.471,9632,9.3,34.9,19,0,8,0,0,7,0,0,0,0,7,0,0,0,0,0,,,
+results/gpu/minicpm5/followup_108_greedy.jsonl,minicpm5,108,,33,0.545,0.178,0.967,0.471,9632,9.3,34.9,18,0,8,0,0,7,0,0,0,0,7,0,0,0,0,0,,,
 results/gpu/minicpm5/trap_removed_all_greedy.jsonl,minicpm5,107,,87,0.598,0.418,0.779,0.598,9466,9.0,34.9,52,0,3,0,0,24,3,0,0,5,19,0,1,4,2,0,,,
